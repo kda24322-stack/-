@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>홍천소방서 의용소방대 장비 관리 시스템</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background-color: #f0f4f8; color: #111111; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; padding: 30px; }
+        
+        /* 폼 전체 가로 길이 대폭 확장 (최대 1400px, 화면 비율에 맞게 유동적 조정) */
+        .container { max-width: 1400px; width: 100%; margin: 0 auto; }
+
+        .system-header {
+            background-color: #1a365d; color: #ffffff; padding: 25px 30px; border-radius: 8px; 
+            margin-bottom: 25px; border-bottom: 5px solid #d32f2f; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .system-header h1 { font-size: 24px; font-weight: 700; margin: 0; letter-spacing: -0.5px; }
+
+        .card { background-color: #ffffff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); padding: 25px; margin-bottom: 30px; border: 1px solid #e2e8f0; }
+        
+        .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+        .form-group { display: flex; flex-direction: column; }
+        .form-group label { font-size: 14px; font-weight: 600; margin-bottom: 8px; color: #334155; }
+        
+        input[type="text"], input[type="date"] {
+            padding: 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15px; background-color: #fff; color: #0f172a; transition: border-color 0.2s;
+        }
+        input:focus { outline: none; border-color: #1a365d; box-shadow: 0 0 0 3px rgba(26, 54, 93, 0.1); }
+        
+        .btn-submit {
+            grid-column: span 2; background-color: #d32f2f; color: #ffffff; border: none; padding: 15px; font-size: 16px; font-weight: bold; border-radius: 6px; cursor: pointer; transition: background-color 0.2s; margin-top: 10px;
+        }
+        .btn-submit:hover { background-color: #b71c1c; }
+
+        /* 테이블 디자인 및 비율 최적화 (스크롤 제거) */
+        table { width: 100%; border-collapse: collapse; text-align: left; background: #fff; table-layout: fixed; }
+        th, td { padding: 15px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        th { background-color: #f8fafc; font-weight: 600; color: #334155; font-size: 14px; border-top: 2px solid #1a365d; }
+        td { font-size: 15px; color: #333; }
+        
+        /* 넓어진 화면에 맞춘 열 너비 재분배 */
+        th:nth-child(1) { width: 10%; text-align: center; } /* QR */
+        th:nth-child(2) { width: 25%; } /* 장비명 */
+        th:nth-child(3) { width: 15%; } /* 내용년수 */
+        th:nth-child(4) { width: 20%; } /* 입력일자 */
+        th:nth-child(5) { width: 30%; } /* 메모 */
+
+        .qr-thumb { 
+            cursor: pointer; border: 1px solid #cbd5e1; border-radius: 4px; padding: 2px; transition: transform 0.2s; background: #fff; display: block; margin: 0 auto; width: 60px; height: 60px; object-fit: cover;
+        }
+        .qr-thumb:hover { transform: scale(1.05); border-color: #d32f2f; }
+
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-box { background: #fff; padding: 30px; border-radius: 8px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.3); width: 350px; }
+        .modal-box h3 { margin-bottom: 20px; font-size: 18px; color: #0f172a; font-weight: 700; }
+        
+        #largeQrImg { border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 20px; background: #fff; width: 250px; height: 250px; }
+        
+        .btn-close { background: #334155; color: #fff; border: none; padding: 12px 20px; border-radius: 6px; cursor: pointer; font-size: 14px; width: 100%; font-weight: bold; }
+        .btn-close:hover { background: #1e293b; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="system-header">
+        <h1>홍천소방서 의용소방대 장비 관리 시스템</h1>
+    </div>
+
+    <!-- 입력 폼 영역 (넓어진 가로 길이에 맞춰 자동 확장됨) -->
+    <div class="card">
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="eqName">장비명</label>
+                <input type="text" id="eqName" placeholder="예: 공기호흡기 면체">
+            </div>
+            <div class="form-group">
+                <label for="eqLifespan">내용년수</label>
+                <input type="text" id="eqLifespan" placeholder="예: 10년">
+            </div>
+            <div class="form-group">
+                <label for="eqDate">입력일자</label>
+                <input type="date" id="eqDate">
+            </div>
+            <div class="form-group">
+                <label for="eqMemo">간단한 메모</label>
+                <input type="text" id="eqMemo" placeholder="예: 남면대 1분대 지급품">
+            </div>
+            <button class="btn-submit" onclick="generateAndAddQR()">QR 코드 생성 및 이력 추가</button>
+        </div>
+    </div>
+
+    <!-- 테이블 영역 -->
+    <div class="card" style="padding: 0;">
+        <table id="historyTable">
+            <thead>
+                <tr>
+                    <th>QR</th>
+                    <th>장비명</th>
+                    <th>내용년수</th>
+                    <th>입력일자</th>
+                    <th>메모</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal-overlay" id="qrModal" onclick="closeModal()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+        <h3>장비 정보 QR 코드</h3>
+        <img id="largeQrImg" src="" alt="확대된 QR 코드">
+        <button class="btn-close" onclick="closeModal()">닫기</button>
+    </div>
+</div>
+
+<script>
+    document.getElementById('eqDate').value = new Date().toISOString().substring(0, 10);
+
+    function generateAndAddQR() {
+        const name = document.getElementById('eqName').value.trim();
+        const lifespan = document.getElementById('eqLifespan').value.trim();
+        const date = document.getElementById('eqDate').value;
+        const memo = document.getElementById('eqMemo').value.trim();
+
+        if (!name) {
+            alert("장비명을 입력해주십시오.");
+            document.getElementById('eqName').focus();
+            return;
+        }
+
+        const rawText = `장비명: ${name}\n내용년수: ${lifespan}\n입력일자: ${date}\n메모: ${memo}`;
+        const encodedText = encodeURIComponent(rawText);
+        
+        const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodedText}`;
+
+        const tbody = document.getElementById('tableBody');
+        const newRow = tbody.insertRow(0);
+
+        const qrCell = newRow.insertCell(0);
+        qrCell.style.textAlign = 'center';
+        
+        const imgElement = document.createElement('img');
+        imgElement.className = 'qr-thumb';
+        imgElement.src = qrImgUrl;
+        imgElement.alt = "QR";
+        imgElement.title = "클릭하여 확대";
+        imgElement.onclick = function() { openModal(qrImgUrl); };
+        
+        qrCell.appendChild(imgElement);
+
+        newRow.insertCell(1).innerText = name;
+        newRow.insertCell(2).innerText = lifespan;
+        newRow.insertCell(3).innerText = date;
+        newRow.insertCell(4).innerText = memo;
+
+        document.getElementById('eqName').value = '';
+        document.getElementById('eqLifespan').value = '';
+        document.getElementById('eqMemo').value = '';
+        document.getElementById('eqName').focus();
+    }
+
+    function openModal(imgUrl) {
+        const modal = document.getElementById('qrModal');
+        const largeImg = document.getElementById('largeQrImg');
+        
+        largeImg.src = imgUrl.replace('150x150', '300x300');
+        modal.style.display = 'flex';
+    }
+
+    function closeModal() {
+        document.getElementById('qrModal').style.display = 'none';
+    }
+</script>
+
+</body>
+</html>
